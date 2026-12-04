@@ -719,32 +719,25 @@ class ServiceCatalog:
 
     def load_from_xml(self, file_path: str):
         """Loads service data from an XML file."""
-        try:
-            tree = ET.parse(file_path)
-            root = tree.getroot()
-            
-            # Handle namespace if present: keep it for serialization, then strip the
-            # {namespace} prefixes so the unqualified child lookups in the parsers work.
-            if '}' in root.tag:
-                self.xml_namespace = root.tag.split('}')[0][1:] # Extract from root tag like {namespace}Services
-                for element in root.iter():
-                    if '}' in element.tag:
-                        element.tag = element.tag.split('}', 1)[1]
+        tree = ET.parse(file_path)
+        root = tree.getroot()
 
-            self.services = []
-            service_elements = root.findall("Service")
+        # Handle namespace if present: keep it for serialization, then strip the
+        # {namespace} prefixes so the unqualified child lookups in the parsers work.
+        if '}' in root.tag:
+            self.xml_namespace = root.tag.split('}')[0][1:] # Extract from root tag like {namespace}Services
+            for element in root.iter():
+                if '}' in element.tag:
+                    element.tag = element.tag.split('}', 1)[1]
 
-            for service_el in service_elements:
-                try:
-                    self.services.append(Service.from_element(service_el))
-                except ValueError as e:
-                    print(f"Skipping a service due to parsing error: {e}")
-        except FileNotFoundError:
-            print(f"Error: XML file not found at {file_path}")
-            self.services = []
-        except ET.ParseError:
-            print(f"Error: Could not parse XML file at {file_path}")
-            self.services = []
+        self.services = []
+        service_elements = root.findall("Service")
+
+        for service_el in service_elements:
+            try:
+                self.services.append(Service.from_element(service_el))
+            except ValueError as e:
+                print(f"Skipping a service due to parsing error: {e}")
 
     def to_xml_string(self, pretty_print: bool = True) -> str:
         """Serializes the service catalog to an XML string."""
