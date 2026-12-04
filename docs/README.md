@@ -45,8 +45,9 @@ segment counts and parent prefixes for package and tier IDs
 (`service_id.n` and `service_id.package_num.tier_num`). The package and tier
 checks allow nonnumeric suffixes.
 
-Read the console output as well as the exit status. Parse or validation
-findings can be printed without a failing exit status. For the bundled
+Missing or malformed XML makes the command exit with status 1 before it writes
+output. Read the console output for individual service and validation findings,
+which can still be printed without a failing exit status. For the bundled
 catalog, expect Governance, Knowledge, and Branding to load and both
 validation summaries to report success. The parser also warns that the
 `Custom` base price on the Grants Program package’s Design + Management tier is converted to
