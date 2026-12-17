@@ -5,6 +5,7 @@
 other catalog records from XML and generates views of those records for
 different uses.
 
+- [Catalog interfaces](api/README.md)
 - [Setup and catalog selection](#setup-and-catalog-selection)
 - [Validate a catalog](#validate-a-catalog)
 - [Generate outputs](#generate-outputs)
