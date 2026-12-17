@@ -4,7 +4,7 @@ This directory contains the canonical source for *Maintaining a Professional
 Services Catalog in XML*. The renderer reads the numbered sections in order,
 uses `config.yaml` and `preamble.md` for rendering, and resolves citations
 from `references.bib`. The workflow figure describes the processor's data
-flow. Its PNG and editable Graphviz source live in [assets](assets/).
+flow. Its PNG and editable Graphviz source live in [assets](assets/README.md).
 
 To regenerate the image after changing the source, run Graphviz from this
 directory.
