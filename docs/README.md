@@ -47,8 +47,10 @@ segment counts and parent prefixes for package and tier IDs
 checks allow nonnumeric suffixes.
 
 Missing or malformed XML makes the command exit with status 1 before it writes
-output. Read the console output for individual service and validation findings,
-which can still be printed without a failing exit status. For the bundled
+output. Structural validation findings can still be printed without a failing
+exit status, but a malformed nested pricing value (a discount amount,
+discount currency, or minimum term) is reported with the service and field
+and makes `validate` exit with status 1. For the bundled
 catalog, expect Governance, Knowledge, and Branding to load and both
 validation summaries to report success. The parser also warns that the
 `Custom` base price on the Grants Program package’s Design + Management tier is converted to

@@ -128,27 +128,44 @@ class CustomQuote:
 @dataclass
 class Discount:
     condition: str
-    amount: Price # Re-using Price for amount and currency
+    amount: Optional[Price] = None # Re-using Price for amount and currency
+    parse_errors: List[str] = field(default_factory=list, repr=False)
 
     @classmethod
     def from_element(cls, element: Optional[ET.Element]):
         if element is None:
             return None
+        errors: List[str] = []
         condition_el = element.find("Condition")
         condition = condition_el.text if condition_el is not None and condition_el.text else ""
-        
+
+        amount = None
         amount_el = element.find("Amount")
-        amount_val = float(amount_el.text) if amount_el is not None and amount_el.text else 0.0
-        currency_val = Currency(amount_el.get("currency", "USD")) if amount_el is not None else Currency.USD
-        
-        return cls(condition=condition, amount=Price(amount=amount_val, currency=currency_val))
+        if amount_el is None or not (amount_el.text or "").strip():
+            errors.append("Discount is missing an <Amount> value")
+        else:
+            try:
+                amount_val = float(amount_el.text)
+            except (ValueError, TypeError):
+                errors.append(f"Discount amount '{amount_el.text}' is not a valid number")
+            else:
+                currency_attr = amount_el.get("currency", "USD")
+                try:
+                    currency_val = Currency(currency_attr)
+                except ValueError:
+                    errors.append(f"Discount currency '{currency_attr}' is not a valid Currency")
+                else:
+                    amount = Price(amount=amount_val, currency=currency_val)
+
+        return cls(condition=condition, amount=amount, parse_errors=errors)
 
     def to_element(self) -> ET.Element:
         element = ET.Element("Discount")
         condition_el = ET.SubElement(element, "Condition")
         condition_el.text = self.condition
-        amount_el = self.amount.to_element("Amount")
-        element.append(amount_el)
+        if self.amount is not None:
+            amount_el = self.amount.to_element("Amount")
+            element.append(amount_el)
         return element
 
 @dataclass
@@ -189,6 +206,7 @@ class RetainerPricing:
     recurring_price: Optional[RecurringPrice] = None
     minimum_term_months: Optional[int] = None # Assuming unit is always months based on XML
     minimum_term_unit: Optional[TermUnit] = None
+    parse_errors: List[str] = field(default_factory=list, repr=False)
 
 
     @classmethod
@@ -196,30 +214,42 @@ class RetainerPricing:
         if element is None:
             return cls()
 
+        errors: List[str] = []
         recurring_price_el = element.find("RecurringPrice")
         recurring_price = RecurringPrice.from_element(recurring_price_el) if recurring_price_el is not None else None
-        
+
         min_term_el = element.find("MinimumTerm")
         minimum_term_months = None
         minimum_term_unit = None
-        if min_term_el is not None and min_term_el.text:
-            minimum_term_months = int(min_term_el.text)
+        if min_term_el is not None and min_term_el.text and min_term_el.text.strip():
+            try:
+                minimum_term_months = int(min_term_el.text)
+            except ValueError:
+                errors.append(f"MinimumTerm value '{min_term_el.text}' is not a valid integer")
             unit_attr = min_term_el.get("unit")
             if unit_attr:
                 try:
                     minimum_term_unit = TermUnit(unit_attr)
                 except ValueError:
-                    print(f"Warning: Unknown MinimumTerm unit '{unit_attr}'. Defaulting to None.")
+                    errors.append(f"MinimumTerm unit '{unit_attr}' is not a valid TermUnit")
+                    minimum_term_unit = TermUnit.MONTHS
+            else:
+                minimum_term_unit = TermUnit.MONTHS
 
-
-        return cls(recurring_price=recurring_price, minimum_term_months=minimum_term_months, minimum_term_unit=minimum_term_unit)
+        return cls(
+            recurring_price=recurring_price,
+            minimum_term_months=minimum_term_months,
+            minimum_term_unit=minimum_term_unit,
+            parse_errors=errors,
+        )
 
     def to_element(self) -> ET.Element:
         element = ET.Element("Pricing")
         if self.recurring_price:
             element.append(self.recurring_price.to_element("RecurringPrice"))
-        if self.minimum_term_months is not None and self.minimum_term_unit is not None:
-            min_term_el = ET.SubElement(element, "MinimumTerm", {"unit": self.minimum_term_unit.value})
+        if self.minimum_term_months is not None:
+            unit = self.minimum_term_unit or TermUnit.MONTHS
+            min_term_el = ET.SubElement(element, "MinimumTerm", {"unit": unit.value})
             min_term_el.text = str(self.minimum_term_months)
         return element
 
@@ -716,6 +746,7 @@ class Service: # This is the top-level Service (e.g., Governance, Knowledge)
 class ServiceCatalog:
     services: List[Service] = field(default_factory=list)
     xml_namespace: str = "https://www.clinamenic.com/schemas/services/v1"
+    parse_errors: List[str] = field(default_factory=list, repr=False)
 
     def load_from_xml(self, file_path: str):
         """Loads service data from an XML file."""
@@ -731,13 +762,35 @@ class ServiceCatalog:
                     element.tag = element.tag.split('}', 1)[1]
 
         self.services = []
+        self.parse_errors = []
         service_elements = root.findall("Service")
 
         for service_el in service_elements:
             try:
-                self.services.append(Service.from_element(service_el))
+                service = Service.from_element(service_el)
             except ValueError as e:
+                self.parse_errors.append(f"Service could not be loaded: {e}")
                 print(f"Skipping a service due to parsing error: {e}")
+                continue
+            self.services.append(service)
+            self.parse_errors.extend(self._collect_parse_errors(service))
+
+    def _collect_parse_errors(self, service: Service) -> List[str]:
+        """Collect nested pricing diagnostics with service and field context."""
+        errors: List[str] = []
+        service_label = f"Service '{service.metadata.id or service.metadata.name}'"
+        for pkg in service.offering.packages:
+            for tier in pkg.tiers:
+                for index, discount in enumerate(tier.pricing.discounts, start=1):
+                    for message in discount.parse_errors:
+                        errors.append(
+                            f"{service_label}, Package '{pkg.id}', Tier '{tier.id}', "
+                            f"Discount #{index}: {message}"
+                        )
+        for retainer in service.offering.retainers:
+            for message in retainer.pricing.parse_errors:
+                errors.append(f"{service_label}, Retainer '{retainer.id}': {message}")
+        return errors
 
     def to_xml_string(self, pretty_print: bool = True) -> str:
         """Serializes the service catalog to an XML string."""
@@ -1127,13 +1180,13 @@ class ServiceCatalog:
         summary = {
             "package_tiers": {
                 "count": 0,
-                "price_range": {"min": float('inf'), "max": 0, "currency": "USD"},
+                "price_range": {"min": None, "max": None, "currency": "USD"},
                 "avg_price": 0,
                 "prices_by_currency": {}
             },
             "retainers": {
                 "count": 0,
-                "price_range": {"min": float('inf'), "max": 0, "currency": "USD"},
+                "price_range": {"min": None, "max": None, "currency": "USD"},
                 "avg_price": 0,
                 "prices_by_currency": {}
             }
@@ -1505,7 +1558,12 @@ if __name__ == "__main__":
         try:
             catalog.load_from_xml(xml_path)
             print(f"Successfully loaded {len(catalog.services)} service(s).")
-            
+            catalog_parse_failed = bool(catalog.parse_errors)
+            if catalog_parse_failed:
+                print("\nCatalog Parse Errors Found:")
+                for error in catalog.parse_errors:
+                    print(f"- {error}")
+
             # Run basic validation
             validation_errors = catalog.validate_catalog()
             if validation_errors:
@@ -1524,6 +1582,9 @@ if __name__ == "__main__":
                         print(f"- {error}")
                 else:
                     print("ID format validation successful.")
+
+            if catalog_parse_failed:
+                sys.exit(1)
                     
         except Exception as e:
             print(f"Error processing XML: {e}")
@@ -1538,6 +1599,11 @@ if __name__ == "__main__":
         try:
             catalog.load_from_xml(xml_path)
             print(f"Successfully loaded {len(catalog.services)} service(s).")
+            catalog_parse_failed = bool(catalog.parse_errors)
+            if catalog_parse_failed:
+                print("\nCatalog Parse Errors Found:")
+                for error in catalog.parse_errors:
+                    print(f"- {error}")
             
             if output_format == "json":
                 print(f"Converting to JSON and saving to: {output_path}")
@@ -1549,6 +1615,9 @@ if __name__ == "__main__":
                 print("Conversion complete. Generated files:")
                 for file_type, file_path in csv_files.items():
                     print(f"- {file_type}: {file_path}")
+
+            if catalog_parse_failed:
+                sys.exit(1)
                     
         except Exception as e:
             print(f"Error during conversion: {e}")
@@ -1563,6 +1632,11 @@ if __name__ == "__main__":
         try:
             catalog.load_from_xml(xml_path)
             print(f"Successfully loaded {len(catalog.services)} service(s).")
+            catalog_parse_failed = bool(catalog.parse_errors)
+            if catalog_parse_failed:
+                print("\nCatalog Parse Errors Found:")
+                for error in catalog.parse_errors:
+                    print(f"- {error}")
             
             if report_type == "summary":
                 report = {
@@ -1585,13 +1659,16 @@ if __name__ == "__main__":
             # Print report summary
             import json
             print("\nReport Summary:")
-            print(json.dumps(report, indent=2))
+            print(json.dumps(report, indent=2, allow_nan=False))
             
             # Save to file if requested
             if output_path:
                 with open(output_path, 'w', encoding='utf-8') as f:
-                    json.dump(report, f, indent=2)
+                    json.dump(report, f, indent=2, allow_nan=False)
                 print(f"Report saved to: {output_path}")
+
+            if catalog_parse_failed:
+                sys.exit(1)
                 
         except Exception as e:
             print(f"Error generating report: {e}")
@@ -1632,6 +1709,11 @@ if __name__ == "__main__":
         try:
             catalog.load_from_xml(xml_path)
             print(f"Successfully loaded {len(catalog.services)} service(s).")
+            catalog_parse_failed = bool(catalog.parse_errors)
+            if catalog_parse_failed:
+                print("\nCatalog Parse Errors Found:")
+                for error in catalog.parse_errors:
+                    print(f"- {error}")
             
             if operation == "list":
                 print("\nAvailable Services:")
@@ -1697,6 +1779,9 @@ if __name__ == "__main__":
                     print(f"Updated catalog saved to: {output_xml}")
                 else:
                     print(f"Service with ID '{service_id}' not found.")
+
+            if catalog_parse_failed:
+                sys.exit(1)
                     
         except Exception as e:
             print(f"Error during CRUD operation: {e}")
