@@ -15,8 +15,8 @@ and verification steps.
 
 | Command | Inputs and effects |
 | --- | --- |
-| `validate` | Reads the XML and prints structural findings. Use `--check-ids` for ID-format checks. Printed findings do not by themselves set a nonzero exit status. |
-| `convert` | Requires `--format json` or `--format csv` and `--output`. JSON takes a file path. CSV takes a directory and writes four related tables. |
+| `validate` | Reads the XML and prints structural findings. Use `--check-ids` for ID-format checks. Printed structural findings do not by themselves set a nonzero exit status; nested pricing parse errors do. |
+| `convert` | Requires `--format json` or `--format csv` and `--output`. JSON takes a file path. CSV takes a directory and writes four related tables. Writes the export and then exits nonzero if the catalog had nested pricing parse errors. |
 | `report` | Accepts `--type` with `summary`, `prices` or `full` and an optional JSON `--output`. Reports are printed to stdout. |
 | `visualize` | Requires `--type` with `prices`, `categories` or `d3` and an `--output` path. The two chart operations use matplotlib. D3 produces a hierarchy JSON file. Chart generation can report a missing prerequisite instead of producing a file. |
 | `crud` | Implements `list`, `get` and `delete`. Use `--service-id` for get/delete and `--output` to persist a successful deletion. `add` and `update` are CLI placeholders. Use a separate destination to retain the input XML. |
@@ -31,7 +31,7 @@ records' `from_element` and `to_element` methods define modeled XML fields.
 
 | Area | Methods and contracts |
 | --- | --- |
-| Load and serialize | `load_from_xml(path)` replaces the in-memory service list and prints a message when it skips a service because of a parsing error. File access and XML parsing failures can raise errors. `to_xml_string` builds XML from the modeled records. `save_to_xml` writes it to a path and can overwrite that path. |
+| Load and serialize | `load_from_xml(path)` replaces the in-memory service list, records nested pricing diagnostics in `parse_errors` with service and field context, and prints a message when it skips a service because of a parsing error. A malformed discount amount, discount currency, or minimum term is reported in `parse_errors` without dropping the parent service. File access and XML parsing failures can raise errors. `to_xml_string` builds XML from the modeled records. `save_to_xml` writes it to a path and can overwrite that path. |
 | Inspect and edit records | `get_service_by_id` and `get_service_by_name` return the matching service or `None`; name matching ignores case. `add_service`, `update_service`, and `delete_service` change the in-memory catalog without writing. Update and delete report success as a Boolean. |
 | Copies | `clone_service` returns a detached copy, optionally changing ID and name. `merge_services` returns a detached copy of the primary with the secondary's packages and retainers appended. The accepted `merge_strategy` argument does not currently change that behavior. Both return `None` if a required service is absent. |
 | Validate | `validate_catalog` and `validate_ids` return lists of messages. Review parser warnings as well as the returned messages. |
