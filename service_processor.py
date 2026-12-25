@@ -2,6 +2,7 @@ from dataclasses import dataclass, field
 from typing import List, Optional
 import xml.etree.ElementTree as ET
 from enum import Enum
+import math
 
 # --- Helper functions for safer XML parsing ---
 def safe_float(value: Optional[str], default: float = 0.0) -> float:
@@ -23,6 +24,12 @@ def safe_enum_convert(value: Optional[str], enum_class: type, default_value) -> 
     except (ValueError, TypeError):
         print(f"Warning: '{value}' is not a valid {enum_class.__name__}. Using default {default_value.value}.")
         return default_value
+
+def csv_safe_cell(value):
+    """Prevent spreadsheet applications from evaluating exported text as formulas."""
+    if isinstance(value, str) and value.lstrip().startswith(("=", "+", "-", "@")):
+        return "'" + value
+    return value
 
 # --- Enums for controlled vocabularies ---
 
@@ -48,14 +55,21 @@ class TermUnit(Enum):
 class Price:
     amount: float
     currency: Currency
+    parse_errors: List[str] = field(default_factory=list, repr=False, init=False)
 
     @classmethod
     def from_element(cls, element: Optional[ET.Element]):
         if element is None:
             return None
+        errors: List[str] = []
         amount = safe_float(element.text)
+        if not math.isfinite(amount):
+            errors.append(f"Price value '{element.text}' is not a finite number")
+            amount = 0.0
         currency = safe_enum_convert(element.get("currency"), Currency, Currency.USD)
-        return cls(amount=amount, currency=currency)
+        price = cls(amount=amount, currency=currency)
+        price.parse_errors = errors
+        return price
 
     def to_element(self, tag_name: str) -> ET.Element:
         element = ET.Element(tag_name, {"currency": self.currency.value})
@@ -70,10 +84,16 @@ class RecurringPrice(Price):
     def from_element(cls, element: Optional[ET.Element]):
         if element is None:
             return None
+        errors: List[str] = []
         amount = safe_float(element.text)
+        if not math.isfinite(amount):
+            errors.append(f"Price value '{element.text}' is not a finite number")
+            amount = 0.0
         currency = safe_enum_convert(element.get("currency"), Currency, Currency.USD)
         frequency = safe_enum_convert(element.get("frequency"), PriceFrequency, PriceFrequency.MONTHLY)
-        return cls(amount=amount, currency=currency, frequency=frequency)
+        price = cls(amount=amount, currency=currency, frequency=frequency)
+        price.parse_errors = errors
+        return price
 
     def to_element(self, tag_name: str) -> ET.Element:
         element = ET.Element(tag_name, {
@@ -90,16 +110,24 @@ class RangeFee:
     max_amount: float
     currency: Currency
     description: Optional[str] = None # Text content of the RangeFee element
+    parse_errors: List[str] = field(default_factory=list, repr=False)
 
     @classmethod
     def from_element(cls, element: Optional[ET.Element]):
         if element is None:
             return None
+        errors: List[str] = []
         min_amount = safe_float(element.get("min", "0"))
+        if not math.isfinite(min_amount):
+            errors.append(f"RangeFee minimum '{element.get('min')}' is not a finite number")
+            min_amount = 0.0
         max_amount = safe_float(element.get("max", "0"))
+        if not math.isfinite(max_amount):
+            errors.append(f"RangeFee maximum '{element.get('max')}' is not a finite number")
+            max_amount = 0.0
         currency = safe_enum_convert(element.get("currency"), Currency, Currency.USD)
         description = element.text
-        return cls(min_amount=min_amount, max_amount=max_amount, currency=currency, description=description)
+        return cls(min_amount=min_amount, max_amount=max_amount, currency=currency, description=description, parse_errors=errors)
 
     def to_element(self, tag_name: str) -> ET.Element:
         element = ET.Element(tag_name, {
@@ -149,13 +177,16 @@ class Discount:
             except (ValueError, TypeError):
                 errors.append(f"Discount amount '{amount_el.text}' is not a valid number")
             else:
-                currency_attr = amount_el.get("currency", "USD")
-                try:
-                    currency_val = Currency(currency_attr)
-                except ValueError:
-                    errors.append(f"Discount currency '{currency_attr}' is not a valid Currency")
+                if not math.isfinite(amount_val):
+                    errors.append(f"Discount amount '{amount_el.text}' is not a finite number")
                 else:
-                    amount = Price(amount=amount_val, currency=currency_val)
+                    currency_attr = amount_el.get("currency", "USD")
+                    try:
+                        currency_val = Currency(currency_attr)
+                    except ValueError:
+                        errors.append(f"Discount currency '{currency_attr}' is not a valid Currency")
+                    else:
+                        amount = Price(amount=amount_val, currency=currency_val)
 
         return cls(condition=condition, amount=amount, parse_errors=errors)
 
@@ -226,6 +257,9 @@ class RetainerPricing:
                 minimum_term_months = int(min_term_el.text)
             except ValueError:
                 errors.append(f"MinimumTerm value '{min_term_el.text}' is not a valid integer")
+            else:
+                if minimum_term_months < 0:
+                    errors.append(f"MinimumTerm value '{min_term_el.text}' must be non-negative")
             unit_attr = min_term_el.get("unit")
             if unit_attr:
                 try:
@@ -745,7 +779,7 @@ class Service: # This is the top-level Service (e.g., Governance, Knowledge)
 @dataclass
 class ServiceCatalog:
     services: List[Service] = field(default_factory=list)
-    xml_namespace: str = "https://www.clinamenic.com/schemas/services/v1"
+    xml_namespace: Optional[str] = "https://www.clinamenic.com/schemas/services/v1"
     parse_errors: List[str] = field(default_factory=list, repr=False)
 
     def load_from_xml(self, file_path: str):
@@ -760,6 +794,8 @@ class ServiceCatalog:
             for element in root.iter():
                 if '}' in element.tag:
                     element.tag = element.tag.split('}', 1)[1]
+        else:
+            self.xml_namespace = None
 
         self.services = []
         self.parse_errors = []
@@ -779,17 +815,33 @@ class ServiceCatalog:
         """Collect nested pricing diagnostics with service and field context."""
         errors: List[str] = []
         service_label = f"Service '{service.metadata.id or service.metadata.name}'"
+
+        def add_price_errors(price, location: str):
+            if price is None:
+                return
+            for message in getattr(price, "parse_errors", []):
+                errors.append(f"{location}: {message}")
+
         for pkg in service.offering.packages:
             for tier in pkg.tiers:
+                location = f"{service_label}, Package '{pkg.id}', Tier '{tier.id}'"
+                add_price_errors(tier.pricing.base_price, f"{location}, BasePrice")
                 for index, discount in enumerate(tier.pricing.discounts, start=1):
+                    discount_location = f"{location}, Discount #{index}"
                     for message in discount.parse_errors:
-                        errors.append(
-                            f"{service_label}, Package '{pkg.id}', Tier '{tier.id}', "
-                            f"Discount #{index}: {message}"
-                        )
+                        errors.append(f"{discount_location}: {message}")
+                    add_price_errors(discount.amount, discount_location)
         for retainer in service.offering.retainers:
+            location = f"{service_label}, Retainer '{retainer.id}'"
             for message in retainer.pricing.parse_errors:
-                errors.append(f"{service_label}, Retainer '{retainer.id}': {message}")
+                errors.append(f"{location}: {message}")
+            add_price_errors(retainer.pricing.recurring_price, f"{location}, RecurringPrice")
+            for module in retainer.add_on_modules:
+                module_location = f"{location}, Module '{module.id}'"
+                add_price_errors(module.pricing.setup_fee, f"{module_location}, SetupFee")
+                add_price_errors(module.pricing.recurring_fee, f"{module_location}, RecurringFee")
+                add_price_errors(module.pricing.per_session_fee, f"{module_location}, PerSessionFee")
+                add_price_errors(module.pricing.range_fee, f"{module_location}, RangeFee")
         return errors
 
     def to_xml_string(self, pretty_print: bool = True) -> str:
@@ -946,6 +998,15 @@ class ServiceCatalog:
                         # This depends on business logic. For now, allow it.
                         # errors.append(f"Service '{service.metadata.id}', Package '{package.id}', Tier '{tier.id}' has no base price.")
 
+            retainer_ids = set()
+            for retainer_idx, retainer in enumerate(service.offering.retainers):
+                if not retainer.id:
+                    errors.append(f"Service '{service.metadata.id}', Retainer at index {retainer_idx} is missing an ID.")
+                elif retainer.id in retainer_ids:
+                    errors.append(f"Service '{service.metadata.id}', Duplicate retainer ID found: {retainer.id}")
+                else:
+                    retainer_ids.add(retainer.id)
+
         return errors
         
     def validate_ids(self) -> List[str]:
@@ -976,7 +1037,15 @@ class ServiceCatalog:
                         errors.append(f"Tier ID '{tier.id}' should be of format 'service_id.package_num.tier_num'.")
                     elif f"{parts[0]}.{parts[1]}" != pkg.id:
                         errors.append(f"Tier ID '{tier.id}' should start with package ID '{pkg.id}'.")
-                        
+
+            # Check retainer IDs are of form service_id.n
+            for retainer in service.offering.retainers:
+                parts = retainer.id.split('.')
+                if len(parts) != 2:
+                    errors.append(f"Retainer ID '{retainer.id}' should be of format 'service_id.n'.")
+                elif parts[0] != service.metadata.id:
+                    errors.append(f"Retainer ID '{retainer.id}' should start with service ID '{service.metadata.id}'.")
+
         return errors
 
     # --- Transform/extraction methods ---
@@ -1048,7 +1117,7 @@ class ServiceCatalog:
                         "currency": retainer.pricing.recurring_price.currency.value,
                         "frequency": retainer.pricing.recurring_price.frequency.value
                     }
-                    if retainer.pricing.minimum_term_months:
+                    if retainer.pricing.minimum_term_months is not None:
                         retainer_dict["pricing"]["minimum_term"] = {
                             "value": retainer.pricing.minimum_term_months,
                             "unit": retainer.pricing.minimum_term_unit.value if retainer.pricing.minimum_term_unit else "months"
@@ -1069,7 +1138,7 @@ class ServiceCatalog:
         
         # Write to JSON file
         with open(file_path, 'w', encoding='utf-8') as f:
-            json.dump(catalog_dict, f, indent=2, ensure_ascii=False)
+            json.dump(catalog_dict, f, indent=2, ensure_ascii=False, allow_nan=False)
     
     def export_to_csv(self, directory_path: str) -> dict:
         """
@@ -1096,14 +1165,14 @@ class ServiceCatalog:
             for service in self.services:
                 keywords_str = ",".join(service.metadata.keywords)
                 provider_str = service.provider.name
-                writer.writerow([
+                writer.writerow([csv_safe_cell(cell) for cell in [
                     service.metadata.id,
                     service.metadata.name,
                     service.metadata.category,
                     service.metadata.description,
                     keywords_str,
                     provider_str
-                ])
+                ]])
         
         # Write packages CSV
         with open(package_csv, 'w', newline='', encoding='utf-8') as f:
@@ -1112,12 +1181,12 @@ class ServiceCatalog:
             
             for service in self.services:
                 for pkg in service.offering.packages:
-                    writer.writerow([
+                    writer.writerow([csv_safe_cell(cell) for cell in [
                         pkg.id,
                         service.metadata.id,
                         pkg.name,
                         pkg.description
-                    ])
+                    ]])
         
         # Write tiers CSV
         with open(tier_csv, 'w', newline='', encoding='utf-8') as f:
@@ -1130,14 +1199,14 @@ class ServiceCatalog:
                         base_price = tier.pricing.base_price.amount if tier.pricing.base_price else ""
                         currency = tier.pricing.base_price.currency.value if tier.pricing.base_price else ""
                         
-                        writer.writerow([
+                        writer.writerow([csv_safe_cell(cell) for cell in [
                             tier.id,
                             pkg.id,
                             tier.name,
                             tier.description,
                             base_price,
                             currency
-                        ])
+                        ]])
         
         # Write retainers CSV
         with open(retainer_csv, 'w', newline='', encoding='utf-8') as f:
@@ -1154,10 +1223,10 @@ class ServiceCatalog:
                         price = retainer.pricing.recurring_price.amount
                         currency = retainer.pricing.recurring_price.currency.value
                     
-                    if retainer.pricing.minimum_term_months:
+                    if retainer.pricing.minimum_term_months is not None:
                         min_term = f"{retainer.pricing.minimum_term_months} {retainer.pricing.minimum_term_unit.value if retainer.pricing.minimum_term_unit else 'months'}"
                     
-                    writer.writerow([
+                    writer.writerow([csv_safe_cell(cell) for cell in [
                         retainer.id,
                         service.metadata.id,
                         retainer.name,
@@ -1165,7 +1234,7 @@ class ServiceCatalog:
                         price,
                         currency,
                         min_term
-                    ])
+                    ]])
                     
         return {
             "services": service_csv,
@@ -1419,7 +1488,7 @@ class ServiceCatalog:
         visualization_data = self.prepare_visualization_data()
         
         with open(file_path, 'w', encoding='utf-8') as f:
-            json.dump(visualization_data["hierarchy"], f, indent=2)
+            json.dump(visualization_data["hierarchy"], f, indent=2, allow_nan=False)
             
     def generate_price_chart(self, output_path: str = "price_chart.png") -> str:
         """
@@ -1683,6 +1752,11 @@ if __name__ == "__main__":
         try:
             catalog.load_from_xml(xml_path)
             print(f"Successfully loaded {len(catalog.services)} service(s).")
+            catalog_parse_failed = bool(catalog.parse_errors)
+            if catalog_parse_failed:
+                print("\nCatalog Parse Errors Found:")
+                for error in catalog.parse_errors:
+                    print(f"- {error}")
             
             if viz_type == "prices":
                 result = catalog.generate_price_chart(output_path)
@@ -1693,6 +1767,9 @@ if __name__ == "__main__":
             elif viz_type == "d3":
                 catalog.export_for_d3(output_path)
                 print(f"D3.js visualization data exported to: {output_path}")
+
+            if catalog_parse_failed:
+                sys.exit(1)
                 
         except Exception as e:
             print(f"Error generating visualization: {e}")
