@@ -40,17 +40,18 @@ python3 service_processor.py validate --xml clinamenic_service.xml --check-ids
 ```
 
 Basic validation checks missing service names and missing or duplicate IDs
-among services, packages within a service, and tiers within a package.
+among services, packages within a service, tiers within a package, and
+retainers within a service.
 `--check-ids` adds positive integer checks for service IDs and verifies the
-segment counts and parent prefixes for package and tier IDs
-(`service_id.n` and `service_id.package_num.tier_num`). The package and tier
-checks allow nonnumeric suffixes.
+segment counts and parent prefixes for package, tier, and retainer IDs
+(`service_id.n` and `service_id.package_num.tier_num`). The package, tier,
+and retainer checks allow nonnumeric suffixes.
 
 Missing or malformed XML makes the command exit with status 1 before it writes
 output. Structural validation findings can still be printed without a failing
 exit status, but a malformed nested pricing value (a discount amount,
-discount currency, or minimum term) is reported with the service and field
-and makes `validate` exit with status 1. For the bundled
+discount currency, non-finite price, or negative minimum term) is reported
+with the service and field and makes `validate` exit with status 1. For the bundled
 catalog, expect Governance, Knowledge, and Branding to load and both
 validation summaries to report success. The parser also warns that the
 `Custom` base price on the Grants Program package’s Design + Management tier is converted to
@@ -74,7 +75,9 @@ python3 service_processor.py visualize --xml clinamenic_service.xml --type d3 --
   add-on modules, testimonials and prior work.
 - **CSV export** writes `services.csv`, `packages.csv`, `tiers.csv` and
   `retainers.csv`. Match package and retainer rows to services by
-  `Service ID`, and tier rows to packages by `Package ID`.
+  `Service ID`, and tier rows to packages by `Package ID`. Text cells that
+  begin with a spreadsheet formula character are prefixed with a single
+  quote.
 - **Reports** support `summary` (default), `prices`, and `full`.
   Reports print to the console and optionally save to the path given with
   `--output`. The price report groups base tier and recurring retainer
