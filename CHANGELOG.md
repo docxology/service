@@ -6,6 +6,10 @@ All notable changes to `service` are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Committed `uv.lock` and switched CI to pinned `astral-sh/setup-uv` with `uv sync --locked` / `uv run --locked`; documented the locked dev/chart setup.
+
 ## [0.1.0] - 2026-12-26
 
 ### Added
