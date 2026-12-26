@@ -2,8 +2,8 @@
 
 Run these checks from a clean checkout at the repository root. Commands use
 only the standard library except the manuscript renderer, which requires
-`pyyaml` (install it with `python3 -m pip install pyyaml` or
-`python3 -m pip install -e ".[dev]"`).
+`pyyaml` (install the locked dev environment with `uv sync --locked --extra dev`
+and prefix commands with `uv run --locked`, or install with `python3 -m pip install -e ".[dev]"`).
 
 ```bash
 python3 -m unittest discover -s tests -v

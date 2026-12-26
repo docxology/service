@@ -7,10 +7,20 @@ commands use only the Python standard library (Python 3.9+; CI exercises
 the verification tooling:
 
 ```bash
+uv sync --locked --extra dev --extra charts
+uv run --locked python3 service_processor.py validate --xml clinamenic_service.xml --check-ids
+```
+
+Or use a plain virtual environment:
+
+```bash
 python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install -e ".[dev,charts]"
 ```
+
+The committed `uv.lock` pins the dev/chart dependencies (`pytest`, `pyyaml`,
+`matplotlib` and transitive packages) so CI and local runs resolve identically.
 
 ## First check
 
