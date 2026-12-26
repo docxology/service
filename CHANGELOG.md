@@ -1,0 +1,27 @@
+# Changelog
+
+All notable changes to `service` are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-26
+
+### Added
+
+- PEP 621 package metadata in `pyproject.toml` at version `0.1.0`, with a
+  `dev` extra (`pytest`, `pyyaml`) and a `charts` extra (`matplotlib`).
+- Repository-standard documentation tree: documentation index, guides for
+  setup, testing, manuscript rendering, and releases, plus
+  `docs/verification.md` and a real `docs/api/index.md` for
+  `service_processor.py`.
+- Deterministic offline manuscript validation and rendering via
+  `scripts/render_manuscript.py` (`--check` verifies the render manifest).
+- Version consistency script, changelog, release notes, and citation version.
+
+### Changed
+
+- `docs/manuscript/config.yaml` now declares `paper.version` and the ordered
+  list of the existing manuscript sections.
+- CI runs the unittest suite, version check, and manuscript validation/render.

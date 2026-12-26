@@ -1,5 +1,6 @@
 paper:
   title: "Maintaining a Professional Services Catalog in XML"
+  version: "0.1.0"
 
 authors:
   - name: "Daniel Ari Friedman"
@@ -13,6 +14,14 @@ metadata:
   language: "en"
 
 manuscript_dir: "docs/manuscript"
+
+files:
+  - 00_abstract.md
+  - 01_catalog_model.md
+  - 02_export_workflow.md
+  - 03_verifying_outputs.md
+  - 04_limitations.md
+  - 99_references.md
 
 render:
   formats:
