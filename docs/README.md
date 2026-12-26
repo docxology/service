@@ -48,14 +48,16 @@ segment counts and parent prefixes for package, tier, and retainer IDs
 and retainer checks allow nonnumeric suffixes.
 
 Missing or malformed XML makes the command exit with status 1 before it writes
-output. Structural validation findings can still be printed without a failing
-exit status, but a malformed nested pricing value (a discount amount,
-discount currency, non-finite price, or negative minimum term) is reported
-with the service and field and makes `validate` exit with status 1. For the bundled
-catalog, expect Governance, Knowledge, and Branding to load and both
-validation summaries to report success. The parser also warns that the
-`Custom` base price on the Grants Program package’s Design + Management tier is converted to
-`0.0`. Check the XML before interpreting that value as an actual quote.
+output. Structural validation findings (missing or duplicate IDs) and, with
+`--check-ids`, ID-format errors also make `validate` exit with status 1. A
+malformed pricing value (non-numeric or missing price text, invalid currency or
+frequency, non-finite price or range bound, discount amount, discount currency,
+or negative minimum term) is reported with the service and field and makes
+`validate` exit with status 1. For the bundled catalog, expect Governance,
+Knowledge, and Branding to load and both validation summaries to report
+success. The parser also warns that the `Custom` base price on the Grants
+Program package’s Design + Management tier is converted to `0.0`. Check the XML
+before interpreting that value as an actual quote.
 
 ## Generate outputs
 

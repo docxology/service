@@ -51,6 +51,55 @@ class TermUnit(Enum):
 
 # --- Generic Pricing Components ---
 
+
+# --- Strict pricing parsers (record errors instead of fabricating data) ---
+def parse_price_amount(raw: Optional[str]) -> tuple:
+    """Return (amount, error). Preserve the documented 'Custom' quote sentinel."""
+    if raw is None or not str(raw).strip():
+        return 0.0, "Price value is missing"
+    text = str(raw).strip()
+    if text == "Custom":
+        print("Warning: Could not convert 'Custom' to float. Using default 0.0.")
+        return 0.0, None
+    try:
+        amount = float(text)
+    except (TypeError, ValueError):
+        return 0.0, f"Price value '{raw}' is not a valid number"
+    if not math.isfinite(amount):
+        return 0.0, f"Price value '{raw}' is not a finite number"
+    return amount, None
+
+
+def parse_range_bound(raw: Optional[str], label: str) -> tuple:
+    if raw is None:
+        return 0.0, None
+    try:
+        amount = float(raw)
+    except (TypeError, ValueError):
+        return 0.0, f"{label} '{raw}' is not a valid number"
+    if not math.isfinite(amount):
+        return 0.0, f"{label} '{raw}' is not a finite number"
+    return amount, None
+
+
+def parse_currency(raw: Optional[str]) -> tuple:
+    if raw is None:
+        return Currency.USD, None
+    try:
+        return Currency(raw), None
+    except (TypeError, ValueError):
+        return Currency.USD, f"Currency '{raw}' is not a valid Currency"
+
+
+def parse_frequency(raw: Optional[str]) -> tuple:
+    if raw is None:
+        return PriceFrequency.MONTHLY, None
+    try:
+        return PriceFrequency(raw), None
+    except (TypeError, ValueError):
+        return PriceFrequency.MONTHLY, f"Frequency '{raw}' is not a valid PriceFrequency"
+
+
 @dataclass
 class Price:
     amount: float
@@ -62,11 +111,12 @@ class Price:
         if element is None:
             return None
         errors: List[str] = []
-        amount = safe_float(element.text)
-        if not math.isfinite(amount):
-            errors.append(f"Price value '{element.text}' is not a finite number")
-            amount = 0.0
-        currency = safe_enum_convert(element.get("currency"), Currency, Currency.USD)
+        amount, amount_error = parse_price_amount(element.text)
+        if amount_error:
+            errors.append(amount_error)
+        currency, currency_error = parse_currency(element.get("currency"))
+        if currency_error:
+            errors.append(currency_error)
         price = cls(amount=amount, currency=currency)
         price.parse_errors = errors
         return price
@@ -85,12 +135,15 @@ class RecurringPrice(Price):
         if element is None:
             return None
         errors: List[str] = []
-        amount = safe_float(element.text)
-        if not math.isfinite(amount):
-            errors.append(f"Price value '{element.text}' is not a finite number")
-            amount = 0.0
-        currency = safe_enum_convert(element.get("currency"), Currency, Currency.USD)
-        frequency = safe_enum_convert(element.get("frequency"), PriceFrequency, PriceFrequency.MONTHLY)
+        amount, amount_error = parse_price_amount(element.text)
+        if amount_error:
+            errors.append(amount_error)
+        currency, currency_error = parse_currency(element.get("currency"))
+        if currency_error:
+            errors.append(currency_error)
+        frequency, frequency_error = parse_frequency(element.get("frequency"))
+        if frequency_error:
+            errors.append(frequency_error)
         price = cls(amount=amount, currency=currency, frequency=frequency)
         price.parse_errors = errors
         return price
@@ -117,15 +170,15 @@ class RangeFee:
         if element is None:
             return None
         errors: List[str] = []
-        min_amount = safe_float(element.get("min", "0"))
-        if not math.isfinite(min_amount):
-            errors.append(f"RangeFee minimum '{element.get('min')}' is not a finite number")
-            min_amount = 0.0
-        max_amount = safe_float(element.get("max", "0"))
-        if not math.isfinite(max_amount):
-            errors.append(f"RangeFee maximum '{element.get('max')}' is not a finite number")
-            max_amount = 0.0
-        currency = safe_enum_convert(element.get("currency"), Currency, Currency.USD)
+        min_amount, min_error = parse_range_bound(element.get("min"), "RangeFee minimum")
+        if min_error:
+            errors.append(min_error)
+        max_amount, max_error = parse_range_bound(element.get("max"), "RangeFee maximum")
+        if max_error:
+            errors.append(max_error)
+        currency, currency_error = parse_currency(element.get("currency"))
+        if currency_error:
+            errors.append(currency_error)
         description = element.text
         return cls(min_amount=min_amount, max_amount=max_amount, currency=currency, description=description, parse_errors=errors)
 
@@ -1643,6 +1696,7 @@ if __name__ == "__main__":
                 print("\nBasic validation successful.")
             
             # Run ID format validation if requested
+            id_errors = []
             if args.check_ids:
                 id_errors = catalog.validate_ids()
                 if id_errors:
@@ -1652,7 +1706,7 @@ if __name__ == "__main__":
                 else:
                     print("ID format validation successful.")
 
-            if catalog_parse_failed:
+            if catalog_parse_failed or validation_errors or (args.check_ids and id_errors):
                 sys.exit(1)
                     
         except Exception as e:
