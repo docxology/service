@@ -23,3 +23,6 @@ Thumbs.db
 
 # Generated manuscript artifacts
 /output/
+
+# Rendered manuscript output
+output/manuscript/
