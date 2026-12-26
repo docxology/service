@@ -14,7 +14,7 @@ different uses.
 
 ## Setup and catalog selection
 
-Use Python 3.9 or newer. Core commands use the standard library. To generate
+Use Python 3.9 or newer (CI exercises Python 3.12 and 3.13; the project uses only the standard library). Core commands use the standard library. To generate
 PNG charts, install matplotlib in a virtual environment.
 
 ```bash
