@@ -10,6 +10,9 @@ requires-python = ">=3.9"
 license = { text = "MIT" }
 dependencies = []
 
+[project.urls]
+Repository = "https://github.com/docxology/service"
+
 [project.optional-dependencies]
 charts = ["matplotlib"]
 dev = ["pytest>=8", "pyyaml>=6"]
