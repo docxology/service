@@ -106,6 +106,14 @@ class Price:
     currency: Currency
     parse_errors: List[str] = field(default_factory=list, repr=False, init=False)
 
+    _xml_amount: Optional[tuple] = field(default=None, init=False, repr=False, compare=False)
+
+    def _amount_text(self) -> Optional[str]:
+        """Retain the original XML quote or number while the numeric value is unchanged."""
+        if self._xml_amount is not None and self.amount == self._xml_amount[0]:
+            return self._xml_amount[1]
+        return str(self.amount)
+
     @classmethod
     def from_element(cls, element: Optional[ET.Element]):
         if element is None:
@@ -118,12 +126,13 @@ class Price:
         if currency_error:
             errors.append(currency_error)
         price = cls(amount=amount, currency=currency)
+        price._xml_amount = (amount, element.text)
         price.parse_errors = errors
         return price
 
     def to_element(self, tag_name: str) -> ET.Element:
         element = ET.Element(tag_name, {"currency": self.currency.value})
-        element.text = str(self.amount)
+        element.text = self._amount_text()
         return element
 
 @dataclass
@@ -145,6 +154,7 @@ class RecurringPrice(Price):
         if frequency_error:
             errors.append(frequency_error)
         price = cls(amount=amount, currency=currency, frequency=frequency)
+        price._xml_amount = (amount, element.text)
         price.parse_errors = errors
         return price
 
@@ -153,7 +163,7 @@ class RecurringPrice(Price):
             "currency": self.currency.value,
             "frequency": self.frequency.value
         })
-        element.text = str(self.amount)
+        element.text = self._amount_text()
         return element
 
 
@@ -917,6 +927,8 @@ class ServiceCatalog:
 
     def save_to_xml(self, file_path: str, pretty_print: bool = True):
         """Saves the service catalog to an XML file."""
+        if self.parse_errors:
+            raise ValueError("Cannot save a catalog with parse errors")
         xml_string = self.to_xml_string(pretty_print)
         with open(file_path, 'w', encoding='utf-8') as f:
             f.write(xml_string)
@@ -1905,10 +1917,14 @@ if __name__ == "__main__":
                     print("Error: --output is required for 'delete' operation")
                     sys.exit(1)
                     
+                if catalog_parse_failed:
+                    print("Delete cancelled. Fix the catalog parse errors before saving.")
+                    sys.exit(1)
+
                 result = catalog.delete_service(service_id)
                 if result:
-                    print(f"Service with ID '{service_id}' deleted.")
                     catalog.save_to_xml(output_xml)
+                    print(f"Service with ID '{service_id}' deleted.")
                     print(f"Updated catalog saved to: {output_xml}")
                 else:
                     print(f"Service with ID '{service_id}' not found.")

@@ -7,9 +7,11 @@ which can then flow into the exports, price statistics, and price chart.
 Interpret the amount against the XML before using it as a quote
 [@clinamenic-catalog; @service-processor].
 
-The XML writer reconstructs the catalog from parsed records when the CLI
-deletes a service. This preserves the modeled structure of the remaining
-catalog, while input comments and unmodeled elements can be lost and
-normalized values can differ from the source. Keep the original and review
+A delete stops before changing the catalog or writing a file if the
+parser recorded errors. When a delete succeeds, the XML writer preserves
+the original text of unchanged base and recurring prices, including
+`Custom`. This rule applies to XML. Numeric exports still use the fallback
+described above. The writer reconstructs the modeled records, so comments
+and unmodeled elements can be lost. Keep the original and review
 the diff before adopting the edited copy. The CLI's add and update
 operations are placeholders [@service-processor].
