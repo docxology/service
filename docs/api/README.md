@@ -19,7 +19,39 @@ and verification steps.
 | `convert` | Requires `--format json` or `--format csv` and `--output`. JSON takes a file path. CSV takes a directory and writes four related tables. Writes the export and then exits nonzero if the catalog had nested pricing parse errors. |
 | `report` | Accepts `--type` with `summary`, `prices` or `full` and an optional JSON `--output`. Reports are printed to stdout. |
 | `visualize` | Requires `--type` with `prices`, `categories` or `d3` and an `--output` path. The two chart operations use matplotlib. D3 produces a hierarchy JSON file. Chart generation can report a missing prerequisite instead of producing a file. |
-| `crud` | Implements `list`, `get` and `delete`. Use `--service-id` for get/delete and `--output` to persist a successful deletion. `add` and `update` are CLI placeholders. Use a separate destination to retain the input XML. |
+| `crud` | Select `--operation list`, `get` or `delete`. Both `get` and `delete` require `--service-id`. Deletion also requires `--output`. Use a separate destination to retain the input XML. |
+
+### Adding or updating a service
+
+The CLI accepts `crud --operation add` and `crud --operation update`. Both
+load the catalog and require `--json-input` and `--output`. Omitting either
+option exits with status 1. With both options and a clean catalog, either
+operation prints a notice and exits with status 0 without reading the JSON,
+changing a service or writing XML. Supplying `--service-id` does not change
+this behavior.
+
+For an actual edit, use `catalog.add_service(service)` to append a
+`Service` or `catalog.update_service(service_id, replacement)` to replace
+the first matching record. An update returns `False` if the ID is absent.
+Save the result to a separate path with `catalog.save_to_xml(path)`.
+
+### Retainer minimum terms
+
+`to_dict()` and the JSON export keep `pricing.minimum_term` independently
+of `RecurringPrice`. The [worked catalog](../../clinamenic_service.xml)
+gives Governance Advisory (retainer `1.4`) a monthly price of USD 1,200
+and a two-month minimum. In a temporary copy, remove just its
+`RecurringPrice` element and leave `<MinimumTerm unit="months">2</MinimumTerm>`.
+The resulting JSON `pricing` object contains only the term.
+
+```json
+{"minimum_term": {"value": 2, "unit": "months"}}
+```
+
+The corresponding row in `retainers.csv` has `2 months` in `Min Term` and
+empty price and currency cells. A zero term is preserved. A missing unit
+defaults to months. A retainer with neither a term nor a price omits the
+`pricing` key.
 
 ## Python module
 
