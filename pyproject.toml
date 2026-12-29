@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "service"
-version = "0.1.0"
+version = "2026.12.29"
 description = "A Python toolkit for maintaining a professional services catalog in XML and generating JSON, CSV, reports, and visualizations from it."
 requires-python = ">=3.9"
 license = { text = "MIT" }
