@@ -97,6 +97,22 @@ class CsvFormulaInjectionTests(unittest.TestCase):
 
 
 class MinimumTermExportTests(unittest.TestCase):
+    def test_minimum_term_without_recurring_price_matches_csv(self):
+        xml = CATALOG_XML.replace(
+            '<RecurringPrice currency="USD" frequency="monthly">50</RecurringPrice>', "", 1
+        )
+        catalog = load_catalog(xml)
+        with tempfile.TemporaryDirectory() as directory:
+            json_path = os.path.join(directory, "catalog.json")
+            catalog.export_to_json(json_path)
+            with open(json_path, encoding="utf-8") as handle:
+                retainer = json.load(handle)["services"][0]["retainers"][0]
+            catalog.export_to_csv(directory)
+            with open(os.path.join(directory, "retainers.csv"), newline="", encoding="utf-8") as handle:
+                row = list(csv.reader(handle))[1]
+        self.assertEqual(retainer["pricing"], {"minimum_term": {"value": 2, "unit": "months"}})
+        self.assertEqual(row[-3:], ["", "", "2 months"])
+
     def test_zero_minimum_term_is_exported(self):
         catalog = load_catalog(CATALOG_XML.replace(">2</MinimumTerm>", ">0</MinimumTerm>", 1))
         retainer = catalog.to_dict()["services"][0]["retainers"][0]
