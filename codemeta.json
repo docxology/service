@@ -3,7 +3,7 @@
   "@type": "SoftwareSourceCode",
   "name": "service",
   "description": "A Python toolkit for maintaining a professional services catalog in XML and generating JSON, CSV, reports, and visualizations from it.",
-  "version": "0.1.0",
+  "version": "2026.12.29",
   "license": "https://spdx.org/licenses/MIT",
   "codeRepository": "https://github.com/docxology/service",
   "author": [

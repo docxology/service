@@ -2,13 +2,19 @@
 
 All notable changes to `service` are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
-[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+[Calendar Versioning](https://calver.org/).
 
 ## [Unreleased]
 
 ### Added
 
 - Committed `uv.lock` and switched CI to pinned `astral-sh/setup-uv` with `uv sync --locked` / `uv run --locked`; documented the locked dev/chart setup.
+
+## [2026.12.29] (planned)
+
+### Changed
+
+- Adopt calendar versions for development and preserve earlier release identifiers.
 
 ## [0.1.0] - 2026-12-26
 
