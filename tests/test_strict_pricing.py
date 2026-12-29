@@ -3,6 +3,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -113,6 +114,60 @@ class StructuralFailureExitCodeTests(unittest.TestCase):
                 handle.write(CATALOG_XML)
             result = run_cli(path, "validate", "--check-ids")
             self.assertEqual(result.returncode, 0)
+
+
+class PricePersistenceTests(unittest.TestCase):
+    def test_delete_with_parse_errors_leaves_input_and_destination_alone(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = os.path.join(directory, "catalog.xml")
+            separate = os.path.join(directory, "out.xml")
+            original = CATALOG_XML.replace(">100<", ">1,500<").encode()
+            with open(source, "wb") as f:
+                f.write(original)
+            with open(separate, "wb") as f:
+                f.write(b"prior output")
+            for output in (separate, source, separate + ".new"):
+                result = run_cli(source, "crud", "--operation", "delete",
+                                 "--service-id", "1", "--output", output)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertNotIn("deleted.", result.stdout)
+                self.assertFalse(os.path.exists(separate + ".new"))
+                with open(source, "rb") as f:
+                    self.assertEqual(f.read(), original)
+                with open(separate, "rb") as f:
+                    self.assertEqual(f.read(), b"prior output")
+            catalog = sp.ServiceCatalog()
+            catalog.load_from_xml(source)
+            with self.assertRaises(ValueError):
+                catalog.save_to_xml(source)
+            with open(source, "rb") as f:
+                self.assertEqual(f.read(), original)
+
+    def test_delete_keeps_custom_quotes_and_number_spelling_for_remaining_services(self):
+        other = CATALOG_XML.split("<Services>")[1].split("</Services>")[0]
+        other = other.replace("<id>1</id>", "<id>2</id>")
+        for base, recurring in [("Custom", "0050.00"), ("100.000", "Custom")]:
+            with self.subTest(base=base), tempfile.TemporaryDirectory() as directory:
+                source = os.path.join(directory, "catalog.xml")
+                survivor = other.replace(">100<", f">{base}<").replace(">50<", f">{recurring}<")
+                with open(source, "w", encoding="utf-8") as f:
+                    f.write(CATALOG_XML.replace("</Services>", survivor + "</Services>"))
+                result = run_cli(source, "crud", "--operation", "delete",
+                                 "--service-id", "1", "--output", source)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                tree = ET.parse(source)
+                self.assertEqual([e.text for e in tree.findall("Service/Metadata/id")], ["2"])
+                self.assertEqual(tree.findtext(".//BasePrice"), base)
+                self.assertEqual(tree.findtext(".//RecurringPrice"), recurring)
+
+    def test_xml_prices_preserve_source_until_amount_changes(self):
+        for factory in (sp.Price, sp.RecurringPrice):
+            for text in ("Custom", "  001.00 ", "1,500", "NaN"):
+                with self.subTest(factory=factory, text=text):
+                    price = factory.from_element(ET.fromstring(f"<Price>{text}</Price>"))
+                    self.assertEqual(price.to_element("Price").text, text)
+                    price.amount = 92.5
+                    self.assertEqual(price.to_element("Price").text, "92.5")
 
 
 if __name__ == "__main__":
