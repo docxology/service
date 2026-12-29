@@ -1163,18 +1163,20 @@ class ServiceCatalog:
                     "services": retainer.services
                 }
                 
-                # Add pricing if available
-                if retainer.pricing.recurring_price:
-                    retainer_dict["pricing"] = {
-                        "amount": retainer.pricing.recurring_price.amount,
-                        "currency": retainer.pricing.recurring_price.currency.value,
-                        "frequency": retainer.pricing.recurring_price.frequency.value
+                pricing = {}
+                recurring = retainer.pricing.recurring_price
+                if recurring is not None:
+                    pricing["amount"] = recurring.amount
+                    pricing["currency"] = recurring.currency.value
+                    pricing["frequency"] = recurring.frequency.value
+                if retainer.pricing.minimum_term_months is not None:
+                    unit = retainer.pricing.minimum_term_unit or TermUnit.MONTHS
+                    pricing["minimum_term"] = {
+                        "value": retainer.pricing.minimum_term_months,
+                        "unit": unit.value
                     }
-                    if retainer.pricing.minimum_term_months is not None:
-                        retainer_dict["pricing"]["minimum_term"] = {
-                            "value": retainer.pricing.minimum_term_months,
-                            "unit": retainer.pricing.minimum_term_unit.value if retainer.pricing.minimum_term_unit else "months"
-                        }
+                if pricing:
+                    retainer_dict["pricing"] = pricing
                 
                 service_dict["retainers"].append(retainer_dict)
             
