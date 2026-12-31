@@ -10,6 +10,12 @@ All notable changes to `service` are documented here. The format follows
 
 - Committed `uv.lock` and switched CI to pinned `astral-sh/setup-uv` with `uv sync --locked` / `uv run --locked`; documented the locked dev/chart setup.
 
+### Security
+
+- Refresh `uv.lock` so the chart dependency graph resolves only Pillow 13.0.0
+  (Python 3.11+), gate the `charts` extra to Python 3.11+, and keep a Pillow
+  security floor in `[tool.uv]`.
+
 ## [2026.12.29] (planned)
 
 ### Changed

@@ -4,7 +4,8 @@
 in XML and generating JSON, CSV, reports, and visualizations from it. Core
 commands use only the Python standard library (Python 3.9+; CI exercises
 3.12 and 3.13). Install the optional dependencies when you need PNG charts or
-the verification tooling:
+the verification tooling; PNG charts require Python 3.11+ because Pillow 13
+does not support older Python versions:
 
 ```bash
 uv sync --locked --extra dev --extra charts

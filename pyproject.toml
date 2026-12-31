@@ -14,8 +14,14 @@ dependencies = []
 Repository = "https://github.com/docxology/service"
 
 [project.optional-dependencies]
-charts = ["matplotlib"]
+# Pillow 13 requires Python >=3.11, so PNG charts are gated to the same floor.
+charts = ["matplotlib; python_version >= '3.11'"]
 dev = ["pytest>=8", "pyyaml>=6"]
+
+[tool.uv]
+# Security floor for the chart toolchain (Pillow decoder advisories); bounds
+# lock resolution only and adds no requirement to the base package.
+constraint-dependencies = ["pillow>=13.0.0"]
 
 [tool.setuptools]
 py-modules = ["service_processor"]
