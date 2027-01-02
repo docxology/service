@@ -110,6 +110,26 @@ class StructuralFailureExitCodeTests(unittest.TestCase):
             with open(target, "rb") as handle:
                 self.assertEqual(handle.read(), original)
 
+    def test_unrelated_root_preserves_the_loaded_catalog(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "catalog.xml")
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write(CATALOG_XML.replace("<Services>", '<Services xmlns="urn:example:services">', 1))
+            catalog = sp.ServiceCatalog()
+            catalog.load_from_xml(path)
+            services = catalog.services
+            parse_errors = catalog.parse_errors
+            self.assertEqual(len(services), 1)
+
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write('<Inventory xmlns="urn:example:inventory"/>')
+            with self.assertRaisesRegex(ValueError, "found <Inventory>"):
+                catalog.load_from_xml(path)
+
+            self.assertIs(catalog.services, services)
+            self.assertIs(catalog.parse_errors, parse_errors)
+            self.assertEqual(catalog.xml_namespace, "urn:example:services")
+
     def test_empty_service_catalog_roots_remain_valid(self):
         with tempfile.TemporaryDirectory() as directory:
             path = os.path.join(directory, "empty.xml")
