@@ -11,11 +11,12 @@ example of the accepted hierarchy and pricing records.
 Run `python3 service_processor.py` with a subcommand. All subcommands accept
 `--xml PATH`, whose default is `clinamenic_service.xml` in the current
 directory. The [user guide](../README.md) gives commands, output formats
-and verification steps.
+and verification steps. The document root must be `Services`, with or
+without an XML namespace. An empty `<Services/>` is a valid catalog.
 
 | Command | Inputs and effects |
 | --- | --- |
-| `validate` | Reads the XML and prints structural findings. Use `--check-ids` for ID-format checks. Printed structural findings do not by themselves set a nonzero exit status; nested pricing parse errors do. |
+| `validate` | Reads the XML and prints structural findings. Use `--check-ids` for ID-format checks. XML loading errors, structural findings, and nested pricing parse errors return a nonzero status. |
 | `convert` | Requires `--format json` or `--format csv` and `--output`. JSON takes a file path. CSV takes a directory and writes four related tables. Writes the export and then exits nonzero if the catalog had nested pricing parse errors. |
 | `report` | Accepts `--type` with `summary`, `prices` or `full` and an optional JSON `--output`. Reports are printed to stdout. |
 | `visualize` | Requires `--type` with `prices`, `categories` or `d3` and an `--output` path. The two chart operations use matplotlib. D3 produces a hierarchy JSON file. Chart generation can report a missing prerequisite instead of producing a file. |

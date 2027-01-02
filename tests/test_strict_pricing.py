@@ -91,6 +91,38 @@ class MalformedPriceTests(unittest.TestCase):
 
 
 class StructuralFailureExitCodeTests(unittest.TestCase):
+    def test_unrelated_xml_fails_validation_and_preserves_export(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = os.path.join(directory, "inventory.xml")
+            target = os.path.join(directory, "catalog.json")
+            original = b'{"services": [{"name": "Existing export"}]}\n'
+            with open(source, "w", encoding="utf-8") as handle:
+                handle.write("<Inventory><Item>Notebook</Item></Inventory>")
+            with open(target, "wb") as handle:
+                handle.write(original)
+
+            for args in (("validate", "--check-ids"), ("convert", "--format", "json", "--output", target)):
+                with self.subTest(command=args[0]):
+                    result = run_cli(source, *args)
+                    self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                    self.assertIn("Expected a <Services> root element, found <Inventory>", result.stdout)
+
+            with open(target, "rb") as handle:
+                self.assertEqual(handle.read(), original)
+
+    def test_empty_service_catalog_roots_remain_valid(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "empty.xml")
+            for namespace in (None, "urn:example:services"):
+                with self.subTest(namespace=namespace):
+                    xml = "<Services/>" if namespace is None else f'<Services xmlns="{namespace}"/>'
+                    with open(path, "w", encoding="utf-8") as handle:
+                        handle.write(xml)
+                    catalog = sp.ServiceCatalog()
+                    catalog.load_from_xml(path)
+                    self.assertEqual(catalog.services, [])
+                    self.assertEqual(catalog.xml_namespace, namespace)
+
     def test_duplicate_service_id_fails_validate_check_ids(self):
         with tempfile.TemporaryDirectory() as directory:
             xml = CATALOG_XML.replace(

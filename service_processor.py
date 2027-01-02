@@ -849,6 +849,9 @@ class ServiceCatalog:
         """Loads service data from an XML file."""
         tree = ET.parse(file_path)
         root = tree.getroot()
+        root_name = root.tag.rsplit("}", 1)[-1]
+        if root_name != "Services":
+            raise ValueError(f"Expected a <Services> root element, found <{root_name}>")
 
         # Handle namespace if present: keep it for serialization, then strip the
         # {namespace} prefixes so the unqualified child lookups in the parsers work.
