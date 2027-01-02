@@ -3,7 +3,7 @@
 `service` is a Python toolkit for maintaining a professional services catalog
 in XML and generating JSON, CSV, reports, and visualizations from it.
 
-Start with the [user guide](README.md) for CLI commands and catalog
+Start with the [user guide](guides/getting-started.md) for CLI commands and catalog
 configuration. The [API reference](api/README.md) documents the importable
 `service_processor` module and CLI surface; the [technical manuscript](manuscript/README.md)
 describes the catalog data model, export workflow, verification, and
@@ -11,7 +11,7 @@ limitations.
 
 ## Map
 
-- [README.md](README.md) — user guide for setup, validation, exports, and CRUD.
+- [CLI reference](api/README.md) — commands for validation, exports, and catalog updates.
 - [documentation-index.md](documentation-index.md) — full documentation index.
 - [repository-standard.md](repository-standard.md) — the docxology public-repository standard this repository follows.
 - [verification.md](verification.md) — reproducible verification commands and evidence.
