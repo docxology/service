@@ -1,9 +1,14 @@
 # Verification — service
 
-Run these checks from a clean checkout at the repository root. Commands use
-only the standard library except the manuscript renderer, which requires
-`pyyaml` (install the locked dev environment with `uv sync --locked --extra dev`
-and prefix commands with `uv run --locked`, or install with `python3 -m pip install -e ".[dev]"`).
+Run these checks from a clean checkout at the repository root. Use Python
+3.11 or newer for the verification tools. The package itself supports Python
+3.9 and 3.10, but the version checker uses the standard library's `tomllib`,
+which first shipped in Python 3.11.
+
+The manuscript renderer needs PyYAML. Install the locked development environment
+with `uv sync --locked --python 3.11 --extra dev` and prefix the commands below
+with `uv run --locked --python 3.11 --extra dev`. Alternatively, prepare a Python
+3.11+ virtual environment and install `python -m pip install -e ".[dev]"` there.
 
 ```bash
 python3 -m unittest discover -s tests -v
