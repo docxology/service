@@ -117,6 +117,34 @@ class StructuralFailureExitCodeTests(unittest.TestCase):
 
 
 class PricePersistenceTests(unittest.TestCase):
+    def test_crud_missing_id_fails_without_writing_a_catalog(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = os.path.join(directory, "catalog.xml")
+            prior_output = os.path.join(directory, "out.xml")
+            new_output = os.path.join(directory, "new.xml")
+            source_bytes = CATALOG_XML.encode("utf-8")
+            with open(source, "wb") as handle:
+                handle.write(source_bytes)
+            with open(prior_output, "wb") as handle:
+                handle.write(b"prior output")
+
+            get = run_cli(source, "crud", "--operation", "get", "--service-id", "missing")
+            self.assertEqual(get.returncode, 1)
+            self.assertIn("Service with ID 'missing' not found.", get.stdout)
+
+            for output in (prior_output, new_output):
+                with self.subTest(output=output):
+                    delete = run_cli(source, "crud", "--operation", "delete",
+                                     "--service-id", "missing", "--output", output)
+                    self.assertEqual(delete.returncode, 1)
+                    self.assertIn("Service with ID 'missing' not found.", delete.stdout)
+
+            self.assertFalse(os.path.exists(new_output))
+            with open(prior_output, "rb") as handle:
+                self.assertEqual(handle.read(), b"prior output")
+            with open(source, "rb") as handle:
+                self.assertEqual(handle.read(), source_bytes)
+
     def test_delete_with_parse_errors_leaves_input_and_destination_alone(self):
         with tempfile.TemporaryDirectory() as directory:
             source = os.path.join(directory, "catalog.xml")

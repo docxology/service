@@ -1893,6 +1893,7 @@ if __name__ == "__main__":
                             print(f"  - {ret.id}: {ret.name}")
                 else:
                     print(f"Service with ID '{service_id}' not found.")
+                    sys.exit(1)
                     
             elif operation in ["add", "update"]:
                 if not json_input:
@@ -1928,6 +1929,7 @@ if __name__ == "__main__":
                     print(f"Updated catalog saved to: {output_xml}")
                 else:
                     print(f"Service with ID '{service_id}' not found.")
+                    sys.exit(1)
 
             if catalog_parse_failed:
                 sys.exit(1)
