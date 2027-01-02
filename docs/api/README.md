@@ -49,7 +49,9 @@ The resulting JSON `pricing` object contains only the term.
 ```
 
 The corresponding row in `retainers.csv` has `2 months` in `Min Term` and
-empty price and currency cells. A zero term is preserved. A missing unit
+empty price and currency cells. A recurring amount goes in either
+`Monthly Price` or `Annual Price`, according to its billing frequency.
+A zero term is preserved. A missing unit
 defaults to months. A retainer with neither a term nor a price omits the
 `pricing` key.
 

@@ -1278,17 +1278,25 @@ class ServiceCatalog:
         # Write retainers CSV
         with open(retainer_csv, 'w', newline='', encoding='utf-8') as f:
             writer = csv.writer(f)
-            writer.writerow(["ID", "Service ID", "Name", "Description", "Monthly Price", "Currency", "Min Term"])
+            writer.writerow([
+                "ID", "Service ID", "Name", "Description", "Monthly Price", "Currency",
+                "Min Term", "Annual Price",
+            ])
             
             for service in self.services:
                 for retainer in service.offering.retainers:
-                    price = ""
+                    monthly_price = ""
+                    annual_price = ""
                     currency = ""
                     min_term = ""
-                    
-                    if retainer.pricing.recurring_price:
-                        price = retainer.pricing.recurring_price.amount
-                        currency = retainer.pricing.recurring_price.currency.value
+
+                    recurring = retainer.pricing.recurring_price
+                    if recurring is not None:
+                        currency = recurring.currency.value
+                        if recurring.frequency is PriceFrequency.MONTHLY:
+                            monthly_price = recurring.amount
+                        elif recurring.frequency is PriceFrequency.ANNUALLY:
+                            annual_price = recurring.amount
                     
                     if retainer.pricing.minimum_term_months is not None:
                         min_term = f"{retainer.pricing.minimum_term_months} {retainer.pricing.minimum_term_unit.value if retainer.pricing.minimum_term_unit else 'months'}"
@@ -1298,9 +1306,10 @@ class ServiceCatalog:
                         service.metadata.id,
                         retainer.name,
                         retainer.description,
-                        price,
+                        monthly_price,
                         currency,
-                        min_term
+                        min_term,
+                        annual_price,
                     ]])
                     
         return {
