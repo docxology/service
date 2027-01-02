@@ -109,9 +109,12 @@ class MinimumTermExportTests(unittest.TestCase):
                 retainer = json.load(handle)["services"][0]["retainers"][0]
             catalog.export_to_csv(directory)
             with open(os.path.join(directory, "retainers.csv"), newline="", encoding="utf-8") as handle:
-                row = list(csv.reader(handle))[1]
+                row = next(csv.DictReader(handle))
         self.assertEqual(retainer["pricing"], {"minimum_term": {"value": 2, "unit": "months"}})
-        self.assertEqual(row[-3:], ["", "", "2 months"])
+        self.assertEqual(row["Monthly Price"], "")
+        self.assertEqual(row["Annual Price"], "")
+        self.assertEqual(row["Currency"], "")
+        self.assertEqual(row["Min Term"], "2 months")
 
     def test_zero_minimum_term_is_exported(self):
         catalog = load_catalog(CATALOG_XML.replace(">2</MinimumTerm>", ">0</MinimumTerm>", 1))
@@ -120,12 +123,37 @@ class MinimumTermExportTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             catalog.export_to_csv(directory)
             with open(os.path.join(directory, "retainers.csv"), newline="", encoding="utf-8") as handle:
-                rows = list(csv.reader(handle))
-        self.assertEqual(rows[1][-1], "0 months")
+                row = next(csv.DictReader(handle))
+        self.assertEqual(row["Min Term"], "0 months")
 
     def test_negative_minimum_term_is_reported(self):
         catalog = load_catalog(CATALOG_XML.replace(">2</MinimumTerm>", ">-1</MinimumTerm>", 1))
         self.assertTrue(any("must be non-negative" in error for error in catalog.parse_errors))
+
+
+class RetainerPriceFrequencyCsvTests(unittest.TestCase):
+    def test_recurring_price_uses_its_billing_frequency_column(self):
+        for frequency, amount, monthly, annual in [
+            ("monthly", "50", "50.0", ""),
+            ("annually", "1200", "", "1200.0"),
+        ]:
+            with self.subTest(frequency=frequency):
+                xml = CATALOG_XML.replace(
+                    'frequency="monthly">50</RecurringPrice>',
+                    f'frequency="{frequency}">{amount}</RecurringPrice>',
+                    1,
+                )
+                catalog = load_catalog(xml)
+                with tempfile.TemporaryDirectory() as directory:
+                    catalog.export_to_csv(directory)
+                    with open(
+                        os.path.join(directory, "retainers.csv"), newline="", encoding="utf-8"
+                    ) as handle:
+                        row = next(csv.DictReader(handle))
+                self.assertEqual(row["Monthly Price"], monthly)
+                self.assertEqual(row["Annual Price"], annual)
+                self.assertEqual(row["Currency"], "USD")
+                self.assertEqual(row["Min Term"], "2 months")
 
 
 class RetainerIdValidationTests(unittest.TestCase):
