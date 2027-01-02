@@ -21,7 +21,7 @@ python3 scripts/render_manuscript.py --root . --check
 
 | Surface | Verified by | Expected result |
 | --- | --- | --- |
-| Tests | `python3 -m unittest discover -s tests -v` | 28 tests pass, including strict pricing, round-2 remediation, and audit regressions |
+| Tests | `python3 -m unittest discover -s tests -v` | The suite reports `OK` after running the pricing, export and regression tests |
 | Versioning | `python3 scripts/check_versioning.py` | `pyproject.toml`, `CITATION.cff`, and `CHANGELOG.md` agree on `2026.12.29` |
 | Manuscript sources | `scripts/render_manuscript.py` validation | all sections listed in `docs/manuscript/config.yaml` exist, are non-empty, and contain no unresolved placeholders |
 | Manuscript render | render then `--check` | deterministic manifest under `output/manuscript/`; sources and outputs match digests |
