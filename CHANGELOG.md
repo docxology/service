@@ -10,6 +10,13 @@ All notable changes to `service` are documented here. The format follows
 
 - Committed `uv.lock` and switched CI to pinned `astral-sh/setup-uv` with `uv sync --locked` / `uv run --locked`; documented the locked dev/chart setup.
 
+### Changed
+
+- Append `Annual Price` to `retainers.csv`. Annual retainers now put the
+  amount in this column and leave `Monthly Price` blank. The first seven
+  columns keep their positions. Readers that expect exactly seven fields
+  must accept an eighth.
+
 ### Security
 
 - Refresh `uv.lock` so the chart dependency graph resolves only Pillow 13.0.0
